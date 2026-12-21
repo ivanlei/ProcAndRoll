@@ -355,17 +355,25 @@ string procPlain(string sender) {
 //
 // NOTHING HERE BOUNDS THE POST RATE, and that is worth knowing before adding a
 // trigger. This fires once per line the host says, so the ceiling is however
-// fast they can send -- which for a person typing is slow, but for anything
-// scripted is not. The chatbot route inherited a gap from the script that owned
-// it; a trigger in the chat page has no such gap and would want its own.
-// A host typing by hand is
-// slower than that. So this has no gap of its own to get wrong.
+// fast those arrive -- slow for somebody typing, not slow for anything
+// scripted. A trigger that can fire quickly wants a gap of its own; there is
+// none here to rely on.
+//
+// A BOT'S OWN LINES COUNT AS THE HOST'S, and this is the shape that surprises
+// people. KoLmafia cannot tell a line a script sent from one the host typed:
+// ChatManager.processMessage hands every public-channel message to the chatbot
+// with no own-sender filter, and a sent line comes back through the poll like
+// any other. So a chat handler that also announces things rotates on its own
+// announcements -- several per event, across however many channels it says them
+// in. That is accepted deliberately rather than worked around, because the
+// alternative is this file second-guessing which of the host's lines were
+// really theirs. Decided 2026-12-21.
 //
 // AND IT NEVER REPORTS A FAILURE AT THE HOST. A proclamation that did not move
 // is worth nothing to somebody mid-conversation, and this runs on the chat
 // script's own queue where a printed line would arrive detached from anything
-// they did. The gCLI's `proclaim next` is where a reason is wanted, and it
-// gives one.
+// they did. The gCLI's `proc next` is where a reason is wanted, and it gives
+// one.
 void procTurn(string sender) {
 	// The switch first, so a host who never turns this on pays one preference
 	// read and nothing else: this sits on a trigger that fires for every line

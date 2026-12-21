@@ -45,11 +45,77 @@ folders plus the ASH tests. Read its header before changing it: it copies rather
 than symlinks, and the reason is a measured KoLmafia behaviour, not a
 preference.
 
+## Setting it up
+
+Rotation needs two things: something that notices you spoke, and the setting
+turned on. Do them in that order — the second is what starts changing your name
+in front of a room, so leave it until the first is working.
+
+Which of the three below applies depends on what is already in KoLmafia's single
+`chatbotScript` slot, because there is only one and something else may hold it.
+
+### If you already run a chatbot of your own
+
+Add two lines to it. The call goes **above** anything that returns early on your
+own messages: most chatbots ignore their own host's lines, and those are exactly
+the lines this needs to see.
+
+```
+import <proc_name.ash>
+
+void main(string sender, string message, string channel) {
+    procTurn(sender);
+    ...
+}
+```
+
+Your chatbot is your own file, so nothing overwrites this.
+
+### If you use a game host's shipped chatbot
+
+Do not edit it. A shipped script is replaced by the next `git update` and
+rotation stops with no error and no sign of why. If the host offers a setting
+naming a script to hand each line's sender to, point it at `proc_chatline.ash`
+— which exists for exactly this, and takes the sender alone:
+
+```
+set <that host's setting> = proc_chatline.ash
+```
+
+### If you have no chatbot at all
+
+```
+set chatbotScript = proc_chatbot.ash
+```
+
+**Then open chat once**, if KoLmafia's chat is not already running. The
+preference alone starts nothing: KoLmafia only looks for a chatbot script when a
+chat pane asks for chat, so with chat stopped the setting sits there doing
+nothing. Once chat is running it is read fresh for every message and needs no
+restart.
+
+### Last, turn it on
+
+```
+proc on
+```
+
+`proc` then says whether rotation is on and how many turns are in the cycle. Say
+two lines anywhere the chatbot hears and your name should differ between them —
+remembering the switch happens *after* a line, so the first one after `proc on`
+still wears whatever was already set.
+
+With one proclamation owned, leave `procIncludeNone` alone: excluding the plain
+name would leave a cycle of one. Once you own two, `set procIncludeNone = false`
+is what stops your name going plain every other line.
+
 ## The trigger
 
-Nothing here notices that you spoke. `procTurn(sender)` is the whole hook —
-whatever sees your line calls it with the sender it saw, and this decides
-whether that was you and whether to move the name on.
+`procTurn(sender)` is the whole hook — whatever sees your line calls it with the
+sender it saw, and this decides whether that was you and whether to move the
+name on. The two scripts above are each one call to it: `proc_chatbot.ash` for
+KoLmafia to run as the chatbot, `proc_chatline.ash` for a handler that hands
+over a sender and nothing else.
 
 **After the line, not before it**, which is the one compromise in the feature.
 There is no hook on a chat send: `RelayRequest.run()` answers a chat request and
@@ -66,6 +132,15 @@ channel list it passes leaves `/games` out entirely.
 **Nothing here bounds the rate.** `procTurn` fires once per line, so the ceiling
 is however fast lines arrive — slow for a person typing, not slow for anything
 scripted. A trigger that can fire quickly wants a gap of its own.
+
+**A bot's own lines count as yours**, which is the part that surprises people.
+KoLmafia cannot tell a line a script sent from one you typed: every
+public-channel message reaches the chatbot with no own-sender filter, and a sent
+line comes back through the poll like any other. So if the handler you hook this
+into also *announces* things, it rotates on its own announcements — several per
+event, across however many channels it says them in, each one a character-sheet
+post. That is accepted rather than worked around, because the alternative is
+this guessing which of your lines were really yours.
 
 ## Checks
 
