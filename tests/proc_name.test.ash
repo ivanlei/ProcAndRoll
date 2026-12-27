@@ -242,6 +242,86 @@ void main() {
 		procPlain("Testwright Two"), "Testwright Two");
 	check("and nothing is still nothing", procPlain(""), "");
 
+	// A DECORATION THAT WRITES THE NAME MORE THAN ONCE, which is what the
+	// single-copy case above was quietly standing in for and what shipped
+	// broken. KoL stacks copies of the name to build a sheen or an echo and
+	// every copy is a text node, so taking the tags off repeats the name with
+	// nothing between the copies. The two shapes below are the ones counted on
+	// the character sheet captured in KoLmafia's own test resources: Frosty
+	// writes the name twice (text plus sheen overlay), Eerie four times (text
+	// plus three echoes). procPlain reports what is there, faithfully --
+	// deciding whether that is the host is procSameName's job, below.
+	check("a two-copy decoration comes back doubled",
+		procPlain("<span class=\"ncgi2\"><span class=\"ncgi2t\">Testwright</span>"
+			+ "<span class=\"ncgi2s\">Testwright</span></span>"),
+		"TestwrightTestwright");
+	check("and a four-copy one fourfold",
+		procPlain("<span class=\"ncgi4\"><span class=\"ncgi4t\">Testwright</span>"
+			+ "<span class=\"ncgi4e\">Testwright</span>"
+			+ "<span class=\"ncgi4e\">Testwright</span>"
+			+ "<span class=\"ncgi4e\">Testwright</span></span>"),
+		"TestwrightTestwrightTestwrightTestwright");
+
+	// A STYLE BLOCK GOES WITH ITS CONTENTS. The sheet writes each decoration's
+	// keyframes beside the name, and stripping only the tags would hand back
+	// the stylesheet as though the host were called ".ncgi4 { color: #222; }".
+	check("a style block and its contents both go",
+		procPlain("<b><style>.ncgi4 { color: #222; }</style>"
+			+ "<span class=\"ncgi4t\">Testwright</span></b>"),
+		"Testwright");
+
+	// --- Was that the host speaking ------------------------------------------
+	//
+	// THE TEST THE ORIGINAL COULD NOT HAVE, and the reason this bug shipped:
+	// the comparison was written inline in procTurn against my_name(), and
+	// nobody is logged in here, so there was nothing a case could be written
+	// against. Taking the name as an argument is what makes every line below
+	// possible.
+	checkBool("a plain name is the host",
+		procSameName("Testwright", "Testwright"), true);
+	checkBool("and so is the same name in another case",
+		procSameName("TESTWRIGHT", "testwright"), true);
+	checkBool("a decorated name carrying data-pname is the host",
+		procSameName("<span data-pname=\"Testwright\"><span class=\"ncgi1c\">T"
+			+ "<i></i></span>estwright</span>", "Testwright"), true);
+
+	// THE CASE THAT WAS BROKEN. Both of these were read as somebody else, so
+	// the rotation stopped dead the moment it reached one of them -- and
+	// stayed stopped, because the only thing that moves it on is a line it had
+	// started refusing.
+	checkBool("a name written twice over is still the host",
+		procSameName("TestwrightTestwright", "Testwright"), true);
+	checkBool("and written four times over",
+		procSameName("TestwrightTestwrightTestwrightTestwright", "Testwright"),
+		true);
+	checkBool("as markup, not just as stripped text",
+		procSameName("<span class=\"ncgi4\"><span class=\"ncgi4t\">Testwright</span>"
+			+ "<span class=\"ncgi4e\">Testwright</span>"
+			+ "<span class=\"ncgi4e\">Testwright</span>"
+			+ "<span class=\"ncgi4e\">Testwright</span></span>", "Testwright"),
+		true);
+
+	// NOT A SUBSTRING TEST, which is the lazy fix and rotates on other
+	// people's lines. The first two below are what a `contains` would have let
+	// through.
+	checkBool("a longer name containing the host's is not the host",
+		procSameName("TestwrightTwo", "Testwright"), false);
+	checkBool("nor is the host's name inside somebody else's",
+		procSameName("NotTestwright", "Testwright"), false);
+	checkBool("nor a repeat of something else entirely",
+		procSameName("OtherOther", "Testwright"), false);
+	checkBool("nor a partial repeat",
+		procSameName("TestwrightTestwri", "Testwright"), false);
+	checkBool("a different name is not the host",
+		procSameName("Somebody", "Testwright"), false);
+
+	// NOTHING IS NOT A MATCH, in either direction. An empty sender is a line
+	// this cannot attribute; an empty name is nobody logged in, which is every
+	// call made from this suite and must never rotate anything.
+	checkBool("an empty sender is nobody", procSameName("", "Testwright"), false);
+	checkBool("an empty name matches nothing", procSameName("Testwright", ""), false);
+	checkBool("and both empty is still nobody", procSameName("", ""), false);
+
 	if (failures == 0) print("proc_name: all cases passed", "green");
 	else print("proc_name: " + failures + " failure(s)", "red");
 }

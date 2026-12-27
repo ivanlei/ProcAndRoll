@@ -331,11 +331,78 @@ proc_switch procNext() {
 // tags without putting anything in their place: the colouring falls BETWEEN
 // letters -- `<span class="ncgi1c">C<i></i></span>OWLick` is one name, not two
 // -- so replacing a tag with a space would make "C OWLick" of it.
+//
+// A STYLE OR SCRIPT BLOCK GOES WITH ITS CONTENTS, because a stylesheet's text
+// is not part of anybody's name and taking only the tags off would leave it
+// behind as though it were. The character sheet writes each decoration's
+// keyframes in a <style> beside the name it decorates, and on a captured sheet
+// stripping tags alone yields several hundred characters of CSS with the name
+// on the end of it. A chat sender has not been seen carrying one -- if it did,
+// every name test in every script reading chat would already be broken, not
+// just this one -- so this is belt and braces rather than a fix to something
+// observed. It costs two patterns.
 string procPlain(string sender) {
 	if (!sender.contains_text("<")) return sender;
 	matcher named = create_matcher("data-pname=\"([^\"]*)\"", sender);
 	if (named.find()) return named.group(1);
-	return create_matcher("<[^>]*>", sender).replace_all("");
+	string text = create_matcher("(?s)<style[^>]*>.*?</style>", sender).replace_all("");
+	text = create_matcher("(?s)<script[^>]*>.*?</script>", text).replace_all("");
+	return create_matcher("<[^>]*>", text).replace_all("");
+}
+
+// WAS THAT THE HOST SPEAKING, asked of a name KoL may have written more than
+// once.
+//
+// WHY NOT A STRAIGHT COMPARISON, which is what this was and what made the
+// rotation stop. Some proclamations draw the name SEVERAL TIMES over: KoL
+// stacks copies of it to build a shadow, a sheen or an echo, and every copy is
+// a text node of its own, so taking the tags off yields the name repeated with
+// nothing at all between the copies. Counted on the character sheet captured in
+// KoLmafia's own test resources, whose blurbs match this cog's exactly:
+//
+//     1 Fiery   writes the name once
+//     2 Frosty  TWICE   -- the text, plus a sheen overlay
+//     3 Foul    once
+//     4 Eerie   FOUR TIMES -- the text, plus three echoes
+//
+// So `procPlain(sender) == my_name()` held while the cycle was the plain name
+// and Fiery, and failed the moment it reached Frosty or Eerie. The failure is
+// the worst shape there is: every line the host said was read as somebody
+// else's, procTurn says nothing on any rejection, and no `proc` command could
+// free it -- because the only thing that moves the rotation on is a line it had
+// started refusing. It sat parked on Eerie.
+//
+// A WHOLE REPEAT, NOT A SUBSTRING. Asking merely whether the name occurs in the
+// text would rotate on a line from anyone whose name contains the host's --
+// `Owl` inside `Owlbear` -- so this asks the exact question: is this text that
+// name, written end to end, a whole number of times? The copies are contiguous,
+// which is what makes that answerable; they were checked to be.
+//
+// TAKES THE NAME TO COMPARE AGAINST rather than reading my_name() itself, so
+// the suite can pin it with nobody logged in, where my_name() is "". That is
+// the whole reason the original was never covered: the only test that could
+// have caught this needed a name to test against, and the function did not
+// take one.
+boolean procSameName(string sender, string me) {
+	if (sender == "" || me == "") return false;
+
+	string text = procPlain(sender).to_lower_case();
+	string mine = me.to_lower_case();
+	if (text == mine) return true;
+
+	// A repeat is longer than the name and a whole multiple of it. Both tests
+	// are needed before the division: a shorter text cannot be a repeat, and a
+	// length that is not a multiple cannot be one either -- and checking that
+	// first keeps the loop below from building a string to compare against
+	// something it can never equal.
+	if (text.length() <= mine.length()) return false;
+	if (text.length() % mine.length() != 0) return false;
+
+	string rebuilt = "";
+	for i from 1 to text.length() / mine.length() {
+		rebuilt = rebuilt + mine;
+	}
+	return rebuilt == text;
 }
 
 // --- The turn taken after each line the host says -------------------------------
@@ -379,7 +446,26 @@ void procTurn(string sender) {
 	// read and nothing else: this sits on a trigger that fires for every line
 	// of chat, and most installs will have it off.
 	if (!procOn()) return;
-	if (sender == "" || my_name() == "") return;
-	if (procPlain(sender).to_lower_case() != my_name().to_lower_case()) return;
+	if (!procSameName(sender, my_name())) return;
+	procNext();
+}
+
+// THE SAME TURN TAKEN ON AN ID, and the one to prefer where a caller has one.
+//
+// KoLmafia hands a chatbot script whose main() declares a FOURTH parameter the
+// message's own JSON, and that carries the sender's player id. An id cannot be
+// decorated, so this needs none of the care above and cannot be defeated by a
+// proclamation KoL adds later -- which is exactly what defeated the name test
+// once already. procTurn() above remains for a caller that only ever saw a
+// name: the shipped chatbot here is a three-parameter main and has no JSON to
+// read, and a host's own handler may hand over a sender and nothing else.
+//
+// Takes the id as the string KoLmafia's my_id() gives, and compares the two as
+// numbers so that a JSON field arriving quoted, unquoted or padded all answer
+// the same. A non-numeric id on either side is no answer at all, not a match.
+void procTurnById(string who) {
+	if (!procOn()) return;
+	if (!who.is_integer() || !my_id().is_integer()) return;
+	if (who.to_int() != my_id().to_int()) return;
 	procNext();
 }
