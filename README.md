@@ -5,12 +5,12 @@ lines in a row wear the same one.
 
 ## Install
 
-Open a chat window — KoLmafia only looks for a chatbot script while chat runs.
+Open a chat window.
 
-Then, in its Graphical CLI (`General` → `Graphical CLI`):
+Then, in KoLmafia's Graphical CLI (`General` → `Graphical CLI`):
 
 1. `git checkout ivanlei/ProcAndRoll`
-2. `set chatbotScript = proc_chatbot.ash` — unless something already holds that slot: [Other chatbots](#other-chatbots).
+2. `set chatbotScript = proc_chatbot.ash`
 3. `proc on`
 4. `proc`
 
