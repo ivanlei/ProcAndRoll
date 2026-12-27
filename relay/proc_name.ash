@@ -405,6 +405,14 @@ boolean procSameName(string sender, string me) {
 	return rebuilt == text;
 }
 
+// WHAT THE TRIGGER DECIDED, said only when asked for. See procDebugOn() in
+// proc_prefs.ash for why this exists at all. Gray because it is diagnostic
+// chatter in a window the host is using for other things.
+void procSay(string what) {
+	if (!procDebugOn()) return;
+	print("proc: " + what, "gray");
+}
+
 // --- The turn taken after each line the host says -------------------------------
 
 // WHAT A TRIGGER CALLS, and the only thing it needs to call. Whatever notices
@@ -446,8 +454,33 @@ void procTurn(string sender) {
 	// read and nothing else: this sits on a trigger that fires for every line
 	// of chat, and most installs will have it off.
 	if (!procOn()) return;
-	if (!procSameName(sender, my_name())) return;
-	procNext();
+
+	if (!procSameName(sender, my_name())) {
+		// ONLY WHERE IT LOOKS LIKE THE HOST. A line from somebody else being
+		// turned away is not a mystery, and one line of gCLI per message of
+		// everybody's would bury the one line that is worth reading. The test
+		// is deliberately the loose one this function refuses to decide on --
+		// does the host's name appear in there at all -- because that is
+		// exactly the case where the strict answer is the surprising one.
+		if (procDebugOn()
+			&& procPlain(sender).to_lower_case()
+				.contains_text(my_name().to_lower_case())) {
+			procSay("turned away a line that mentions you: sender ["
+				+ sender + "] reads as [" + procPlain(sender)
+				+ "], you are [" + my_name() + "]");
+		}
+		return;
+	}
+
+	// THE RESULT IS READ RATHER THAN DROPPED, which it was. procNext answers
+	// with a reason when it does nothing and procTurn threw that away, so the
+	// two remaining ways to do nothing -- no cycle, or the switch failing --
+	// were as silent as the first.
+	proc_switch went = procNext();
+	if (!went.ok) {
+		procSay("your line, but no switch: "
+			+ (went.why == "" ? "no reason given" : went.why));
+	}
 }
 
 // THE SAME TURN TAKEN ON AN ID, and the one to prefer where a caller has one.
