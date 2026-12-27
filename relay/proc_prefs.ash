@@ -1,7 +1,8 @@
-// proc_prefs.ash -- the two settings, and the reader they go through.
+// proc_prefs.ash -- the settings, and the reader they go through.
 //
-// Both are KoLmafia preferences, so they are set with `set` in the gCLI and are
-// findable: `get proc` lists them.
+// They are all KoLmafia preferences, so they are set with `set` in the gCLI and
+// are findable: `get proc` lists them. procIncludeNone also has a command of
+// its own, `proc none on|off`, because it is the one a host changes by hand.
 //
 // THE DEFAULT LIVES IN THE READER, not in KoLmafia's defaults file. A defaults
 // file is the installation's, not the repository's, so a default written there
