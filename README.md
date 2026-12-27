@@ -16,8 +16,6 @@ Then, in KoLmafia's Graphical CLI (`General` → `Graphical CLI`):
 
 `git update ProcAndRoll` picks up later changes.
 
-Writing the repository? `tools/dev-install.sh <KoLmafia root>` replaces step 1.
-
 ## Commands
 
 | | |
