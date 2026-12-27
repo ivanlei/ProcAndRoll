@@ -14,7 +14,7 @@ string procPref(string name, string fallback) {
 	return set == "" ? fallback : set;
 }
 
-// --- The two settings -----------------------------------------------------------
+// --- The settings -----------------------------------------------------------
 
 // WHETHER SAYING ANYTHING MOVES THE NAME ON. Off by default, and deliberately:
 // the first thing anybody does with a new install is see what it does, and the
@@ -29,4 +29,19 @@ boolean procOn() {
 // the name going plain every other line.
 boolean procIncludesNone() {
 	return procPref("procIncludeNone", "true").to_boolean();
+}
+
+// WHETHER THE TRIGGER SAYS WHAT IT DECIDED. Off by default, because it is for
+// finding something out rather than for running with: with it on, every line
+// that reaches procTurn and is turned away gets a gCLI line of its own.
+//
+// It exists because procTurn has THREE ways to do nothing -- the name was not
+// the host's, there was nothing to rotate between, or the switch itself failed
+// -- and said nothing on any of them. From outside, a rotation that is not
+// happening looks identical in all three cases, and the only evidence left is
+// a preference that was never written. Two of those three were chased in turn,
+// on a real install, before anybody thought to ask the code which one it had
+// taken; this is so that question can be asked.
+boolean procDebugOn() {
+	return procPref("procDebug", "false").to_boolean();
 }

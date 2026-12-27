@@ -71,6 +71,23 @@ void main(string sender, string message, string channel) {
 
 Your chatbot is your own file, so nothing overwrites this.
 
+**If your `main` declares a fourth parameter, use the id instead.** KoLmafia
+hands a four-parameter chatbot the message's own JSON, and that carries the
+sender's player id:
+
+```
+void main(string sender, string message, string channel, string json) {
+    procTurnById(<the who.id out of json>);
+    ...
+}
+```
+
+Prefer it wherever you have it. A name has to be compared through whatever
+markup KoL has wrapped it in, and that comparison has been wrong once already
+(see **A decorated name is not one name** below); an id cannot be decorated, so
+there is nothing there to get wrong or to break again when KoL adds a
+proclamation nobody here has seen.
+
 ### If you use a game host's shipped chatbot
 
 Do not edit it. A shipped script is replaced by the next `git update` and
@@ -115,7 +132,8 @@ is what stops your name going plain every other line.
 sender it saw, and this decides whether that was you and whether to move the
 name on. The two scripts above are each one call to it: `proc_chatbot.ash` for
 KoLmafia to run as the chatbot, `proc_chatline.ash` for a handler that hands
-over a sender and nothing else.
+over a sender and nothing else. `procTurnById(who)` is the same turn taken on a
+player id, for a caller that has one.
 
 **After the line, not before it**, which is the one compromise in the feature.
 There is no hook on a chat send: `RelayRequest.run()` answers a chat request and
@@ -141,6 +159,37 @@ into also *announces* things, it rotates on its own announcements — several pe
 event, across however many channels it says them in, each one a character-sheet
 post. That is accepted rather than worked around, because the alternative is
 this guessing which of your lines were really yours.
+
+### A decorated name is not one name
+
+**Some proclamations draw your name more than once**, and this is the one thing
+to know before touching the own-sender test. KoL stacks copies of the name to
+build a shadow, a sheen or an echo, and each copy is a text node of its own, so
+a sender with the markup taken off is the name *repeated*, end to end, with
+nothing in between. Counted on the character sheet captured in KoLmafia's own
+test resources:
+
+| | proclamation | copies of your name |
+|---|---|---|
+| 1 | Fiery | 1 |
+| 2 | Frosty | **2** |
+| 3 | Foul | 1 |
+| 4 | Eerie | **4** |
+
+This shipped as a straight `procPlain(sender) == my_name()`, which held while
+the cycle was the plain name and Fiery and failed the moment it reached Frosty
+or Eerie. It is the worst shape a bug here can take: every line you said was
+read as somebody else's, `procTurn` says nothing on any rejection path, and no
+`proc` command could free it — because the only thing that moves the rotation
+on is a line it had started refusing. It sat parked on Eerie.
+
+So `procSameName` asks whether the text is the name written a whole number of
+times, not whether it merely contains it. A `contains` test would be shorter and
+would rotate on a line from anyone whose name contains yours — `Owl` inside
+`Owlbear`. And it takes the name to compare against as an argument rather than
+reading `my_name()` itself, which is what lets the suite pin it: nobody is
+logged in there, `my_name()` is `""`, and a comparison written inline against it
+is a comparison no test can reach. That is why this went uncaught.
 
 ## Checks
 
