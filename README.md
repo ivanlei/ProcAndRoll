@@ -7,58 +7,64 @@ A proclamation decorates your name in chat and on your character sheet. You
 switch between the ones you own from a cog beside your name on `charsheet.php`.
 This does that switching for you, once per line you say.
 
-## What it does
+## Install
 
-| | |
-|---|---|
-| `proc` | what you own, which is active, and whether rotation is on |
-| `proc next` | move it on by hand, and say why if it could not |
-| `proc on` / `proc off` | turn the rotation on or off |
+Every command below is typed in KoLmafia's **Graphical CLI** — `General`
+→ `Graphical CLI` in the menu bar, which opens a window with a command line
+along the bottom. The same commands work in the relay browser's CLI.
 
-| setting | default | |
-|---|---|---|
-| `procRotate` | `false` | whether saying anything moves the name on |
-| `procIncludeNone` | `true` | whether the plain, undecorated name is one of the turns |
+### 1. Get the files
 
-Rotation is **off by default**. The first thing anybody does with a new install
-is see what it does, and the cost of finding that out is your own name looking
-wrong in front of a room.
+```
+git checkout ivanlei/ProcAndRoll
+```
 
-`procIncludeNone` defaults to on for a reason that will date: with one
-proclamation owned, excluding the plain name leaves a cycle of one and nothing
-ever changes. Once you own two, turning it off is what stops your name going
-plain every other line.
+That is KoLmafia's own git manager. It clones the repository into
+`git/ivanlei-ProcAndRoll` under your KoLmafia folder and copies into the install
+the top-level folders it recognises — `scripts`, `relay`, `data`, `images`,
+`ccs` and `planting`, of which this repository has the first two. `tests/` is
+not one of them, which is why the ASH suite is not installed this way (see
+**Checks**).
 
-`proc` reads your character sheet fresh each time, so a proclamation bought
-since the last run turns up by itself — nothing here holds a list of
-proclamations, and a list written into a file here would be wrong the day it was
-written.
+Confirm it landed, and pick up a later change:
 
-## Installing
+```
+git list ProcAndRoll
+```
 
-Through KoLmafia's own git manager, which takes the top-level `scripts/` and
-`relay/` folders.
+```
+git update ProcAndRoll
+```
 
-On a machine where the repository is being *written* there is no checkout to
-update — use `tools/dev-install.sh <KoLmafia root>`, which copies the same
-folders plus the ASH tests. Read its header before changing it: it copies rather
-than symlinks, and the reason is a measured KoLmafia behaviour, not a
-preference.
+Both take any unambiguous part of the project name, so `ProcAndRoll` is enough
+and `ivanlei-ProcAndRoll` works too.
 
-## Setting it up
+### 2. Make something notice when you speak
 
-Rotation needs two things: something that notices you spoke, and the setting
-turned on. Do them in that order — the second is what starts changing your name
-in front of a room, so leave it until the first is working.
+Nothing rotates until something calls `procTurn()` with each line's sender.
+Which of the three cases below applies depends on what is already in KoLmafia's
+single `chatbotScript` slot, because there is only one and something else may
+hold it. Check first:
 
-Which of the three below applies depends on what is already in KoLmafia's single
-`chatbotScript` slot, because there is only one and something else may hold it.
+```
+get chatbotScript
+```
 
-### If you already run a chatbot of your own
+**If that came back empty**, take the slot:
 
-Add two lines to it. The call goes **above** anything that returns early on your
-own messages: most chatbots ignore their own host's lines, and those are exactly
-the lines this needs to see.
+```
+set chatbotScript = proc_chatbot.ash
+```
+
+Then **open chat once**, if KoLmafia's chat is not already running. The
+preference alone starts nothing: KoLmafia only looks for a chatbot script when a
+chat pane asks for chat, so with chat stopped the setting sits there doing
+nothing. Once chat is running it is read fresh for every message and needs no
+restart.
+
+**If it names a chatbot of your own**, add two lines to that file. The call goes
+*above* anything that returns early on your own messages: most chatbots ignore
+their own host's lines, and those are exactly the lines this needs to see.
 
 ```
 import <proc_name.ash>
@@ -88,43 +94,105 @@ markup KoL has wrapped it in, and that comparison has been wrong once already
 there is nothing there to get wrong or to break again when KoL adds a
 proclamation nobody here has seen.
 
-### If you use a game host's shipped chatbot
-
-Do not edit it. A shipped script is replaced by the next `git update` and
-rotation stops with no error and no sign of why. If the host offers a setting
-naming a script to hand each line's sender to, point it at `proc_chatline.ash`
-— which exists for exactly this, and takes the sender alone:
+**If it names a game host's shipped chatbot**, do not edit it — a shipped script
+is replaced by the next `git update` and rotation stops with no error and no
+sign of why. If the host offers a setting naming a script to hand each line's
+sender to, point it at `proc_chatline.ash`, which exists for exactly this and
+takes the sender alone:
 
 ```
 set <that host's setting> = proc_chatline.ash
 ```
 
-### If you have no chatbot at all
-
-```
-set chatbotScript = proc_chatbot.ash
-```
-
-**Then open chat once**, if KoLmafia's chat is not already running. The
-preference alone starts nothing: KoLmafia only looks for a chatbot script when a
-chat pane asks for chat, so with chat stopped the setting sits there doing
-nothing. Once chat is running it is read fresh for every message and needs no
-restart.
-
-### Last, turn it on
+### 3. Turn it on
 
 ```
 proc on
 ```
 
-`proc` then says whether rotation is on and how many turns are in the cycle. Say
-two lines anywhere the chatbot hears and your name should differ between them —
-remembering the switch happens *after* a line, so the first one after `proc on`
-still wears whatever was already set.
+Rotation is **off until this is typed**, deliberately: the first thing anybody
+does with a new install is see what it does, and the cost of finding that out is
+your own name looking wrong in front of a room.
 
-With one proclamation owned, leave `procIncludeNone` alone: excluding the plain
-name would leave a cycle of one. Once you own two, `set procIncludeNone = false`
-is what stops your name going plain every other line.
+### 4. Decide whether the plain name is one of the turns
+
+```
+proc none off
+```
+
+With one proclamation owned, **leave this alone** — the plain, undecorated name
+is in the cycle by default, and taking it out would leave a cycle of one with
+nothing to rotate between. Once you own two, `proc none off` is what stops your
+name going plain every other line. `proc none` on its own says which way it
+currently stands, and `proc none on` puts the plain name back.
+
+### 5. Check it
+
+```
+proc
+```
+
+Lists what you own, marks which one is active, and says whether rotation is on
+and how many turns are in the cycle. Say two lines anywhere the chatbot hears
+and your name should differ between them — remembering the switch happens
+*after* a line, so the first one after `proc on` still wears whatever was
+already set.
+
+### Installing from a working copy
+
+On a machine where the repository is being *written* there is no checkout for
+`git update` to update. Use the shell script instead, from a terminal rather
+than the gCLI:
+
+```
+tools/dev-install.sh <KoLmafia root>
+```
+
+It copies the same two folders plus the thing the git manager would never
+carry — the ASH tests, which have to land in `scripts/tests/` for
+`call tests/proc_name.test.ash` to find them. Read its header before changing
+it: it copies rather than symlinks, and the reason is a measured KoLmafia
+behaviour, not a preference. The install goes stale the moment a file is edited,
+so run it again before testing.
+
+## The commands
+
+| | |
+|---|---|
+| `proc` | what you own, which is active, and whether rotation is on |
+| `proc next` | move it on by hand, and say why if it could not |
+| `proc on` / `proc off` | turn the rotation on or off |
+| `proc none` | whether the plain name is one of the turns |
+| `proc none on` / `proc none off` | put the plain name in the cycle, or leave it out |
+
+## The settings
+
+| setting | default | |
+|---|---|---|
+| `procRotate` | `false` | whether saying anything moves the name on |
+| `procIncludeNone` | `true` | whether the plain, undecorated name is one of the turns |
+| `procDebug` | `false` | whether the trigger says what it decided, per line |
+
+The first two have commands of their own above, which is the way to reach them:
+`set procRotate = true` does the same thing to the same preference, but nothing
+about `true` says which way round it means. `procDebug` has no command on
+purpose — it is for finding something out rather than for running with, and with
+it on every line that reaches the trigger and is turned away gets a gCLI line of
+its own:
+
+```
+set procDebug = true
+```
+
+`procIncludeNone` defaults to on for a reason that will date: with one
+proclamation owned, excluding the plain name leaves a cycle of one and nothing
+ever changes. Once you own two, turning it off is what stops your name going
+plain every other line.
+
+`proc` reads your character sheet fresh each time, so a proclamation bought
+since the last run turns up by itself — nothing here holds a list of
+proclamations, and a list written into a file here would be wrong the day it was
+written.
 
 ## The trigger
 
@@ -207,6 +275,9 @@ is not evidence the tests ran. Run them in a client:
 ```
 call tests/proc_name.test.ash
 ```
+
+The tests are only on disk if the install came from `tools/dev-install.sh`:
+`git checkout` carries `scripts/` and `relay/` and leaves `tests/` behind.
 
 That suite touches no preference, no file and no network, so it runs in a
 KoLmafia with nobody logged in. The two functions that do reach KoL —
