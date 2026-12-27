@@ -7,7 +7,7 @@ lines in a row wear the same one.
 
 Open a chat window.
 
-Then, in KoLmafia's Graphical CLI (`General` → `Graphical CLI`):
+In gCLI
 
 1. `git checkout ivanlei/ProcAndRoll`
 2. `set chatbotScript = proc_chatbot.ash`
