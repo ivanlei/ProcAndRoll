@@ -5,14 +5,14 @@ lines in a row wear the same one.
 
 ## Install
 
-In KoLmafia's Graphical CLI (`General` → `Graphical CLI`):
+Open a chat window — KoLmafia only looks for a chatbot script while chat runs.
+
+Then, in its Graphical CLI (`General` → `Graphical CLI`):
 
 1. `git checkout ivanlei/ProcAndRoll`
-2. `get chatbotScript` — if that names something, see [Other chatbots](#other-chatbots) instead of 3.
-3. `set chatbotScript = proc_chatbot.ash`
-4. Open a chat window, if chat is not already running.
-5. `proc on`
-6. `proc`
+2. `set chatbotScript = proc_chatbot.ash` — unless something already holds that slot: [Other chatbots](#other-chatbots).
+3. `proc on`
+4. `proc`
 
 `git update ProcAndRoll` picks up later changes.
 
@@ -45,10 +45,8 @@ run turns up by itself.
 
 ## Other chatbots
 
-There is one `chatbotScript` slot. If something else holds it:
-
-**Your own script** — add the call above anything that returns early on your own
-messages, which are the ones this needs to see.
+**Your own script** — call `procTurn(sender)` above anything that returns early
+on your own messages, which are the ones this needs to see.
 
 ```
 import <proc_name.ash>
@@ -59,13 +57,11 @@ void main(string sender, string message, string channel) {
 }
 ```
 
-A fourth parameter gets you the message's JSON. Prefer
-`procTurnById(<its who.id>)`: an id cannot be decorated and a name can, which
-has broken this once already.
+With a fourth parameter you get the message's JSON, and `procTurnById(<its
+who.id>)` is the better call: an id cannot be decorated and a name can.
 
-**A game host's script** — don't edit it, `git update` replaces it. If it has a
-setting naming a script to hand each sender to, point that at
-`proc_chatline.ash`.
+**A game host's script** — don't edit it, `git update` replaces it. Point its
+hand-off setting, if it has one, at `proc_chatline.ash`.
 
 ## Caveats
 
